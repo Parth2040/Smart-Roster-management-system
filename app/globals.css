@@ -26,8 +26,27 @@ dialog::backdrop {
 }
 
 @media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm;
+  }
   aside,
+  header button,
   .no-print {
     display: none !important;
+  }
+  /* Grids scroll on screen; on paper they print in full, with colours kept. */
+  .print-full {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  /* Sticky cells lose their text in the header row Chrome repeats on each page. */
+  .print-full th {
+    position: static !important;
+  }
+  body {
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

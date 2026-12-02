@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
+import { PrintButton } from "@/components/print-button";
 import { RosterControls } from "@/components/roster-controls";
 import { RosterWorkspace, type RosterView } from "@/components/roster/workspace";
 import { EmptyState, PageSkeleton } from "@/components/ui";
@@ -39,7 +40,12 @@ async function Roster({ searchParams }: { searchParams: PageProps<"/roster">["se
         rosters={ws.rosters}
         rosterRow={ws.rosterRow}
         storeKind={ws.storeKind}
-        actions={<RosterControls month={month} row={ws.rosterRow} hard={hard} compact />}
+        actions={
+          <>
+            {ws.roster ? <PrintButton /> : null}
+            <RosterControls month={month} row={ws.rosterRow} hard={hard} compact />
+          </>
+        }
       />
       <div className="p-4 md:p-6">
         {ws.roster && ws.rosterRow ? (

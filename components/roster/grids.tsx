@@ -73,7 +73,7 @@ export function PeopleGrid({
 }) {
   const groups = grouped ? groupByPod(ctx, people) : [{ podId: "all", name: "", people }];
   return (
-    <div className="scroll-thin overflow-auto rounded-lg border border-slate-200 bg-white" style={{ maxHeight: "70vh" }}>
+    <div className="print-full scroll-thin overflow-auto rounded-lg border border-slate-200 bg-white" style={{ maxHeight: "70vh" }}>
       <table className="border-separate border-spacing-0 text-xs">
         <thead>
           <tr>
@@ -182,7 +182,7 @@ export function CoverageGrid({
 }) {
   if (bpIds.length === 0) return <p className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500">No active brand processes here.</p>;
   return (
-    <div className="scroll-thin overflow-auto rounded-lg border border-slate-200 bg-white" style={{ maxHeight: "70vh" }}>
+    <div className="print-full scroll-thin overflow-auto rounded-lg border border-slate-200 bg-white" style={{ maxHeight: "70vh" }}>
       <table className="border-separate border-spacing-0 text-xs">
         <thead>
           <tr>
