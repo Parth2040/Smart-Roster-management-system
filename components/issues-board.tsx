@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, CalendarDays, CheckCircle2, Search, Sparkles, Wand2 } from "lucide-react";
+import { Bot, CalendarDays, Check, CheckCircle2, Copy, Search, Sparkles, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { explainIssueAction } from "@/app/actions/ai";
@@ -218,6 +218,7 @@ function IssueDetail({ ctx, month, config, roster, row, issue, apply }: { ctx: C
                   {explanation.source === "gemini" ? `AI · ${explanation.model}` : "Template from engine facts"}
                 </Badge>
                 {explanation.notice ? <span>{explanation.notice}</span> : null}
+                <CopyButton text={explanation.text} />
               </div>
             </>
           ) : ai.notice?.tone === "error" ? (
@@ -228,5 +229,29 @@ function IssueDetail({ ctx, month, config, roster, row, issue, apply }: { ctx: C
         </div>
       </Card>
     </div>
+  );
+}
+
+/** Copy an explanation as plain text (Markdown markers removed) to paste into chat or email. */
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const plain = text.replace(/\*\*/g, "");
+  return (
+    <button
+      type="button"
+      className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(plain);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        } catch {
+          setCopied(false);
+        }
+      }}
+    >
+      {copied ? <Check className="size-3.5 text-emerald-600" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+      {copied ? "Copied" : "Copy"}
+    </button>
   );
 }

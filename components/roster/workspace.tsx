@@ -2,7 +2,7 @@
 
 import { Download, Save, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { saveEditsAction } from "@/app/actions/roster";
 import { applyActions } from "@/lib/engine/apply";
 import { Context } from "@/lib/engine/context";
@@ -76,6 +76,16 @@ export function RosterWorkspace({
   const [day, setDay] = useState<ISODate | null>(null);
   const [confirmRisk, setConfirmRisk] = useState(false);
   const { pending, notice, run } = useAction();
+
+  // Unsaved edits live only in this tab: ask before the page is closed or reloaded.
+  useEffect(() => {
+    if (draft.length === 0) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [draft.length]);
 
   const working = useMemo(() => (draft.length ? applyActions(roster, draft) : roster), [roster, draft]);
   const model = useMemo(() => new RosterModel(ctx, working.entries, working.prev_tail ?? []), [ctx, working]);
