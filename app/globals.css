@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/* Light, neutral admin theme. Status colours are defined once here and used everywhere. */
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+/* Thin scrollbars for the wide roster grids. */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+dialog::backdrop {
+  background: rgb(15 23 42 / 0.35);
+}
+
+@media print {
+  aside,
+  .no-print {
+    display: none !important;
+  }
+}
