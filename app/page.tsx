@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AlertOctagon, ArrowRight, FlaskConical } from "lucide-react";
 import Link from "next/link";
+import { FairnessTable } from "@/components/fairness-table";
 import { PageHeader } from "@/components/page-header";
 import { ResetDemoButton } from "@/components/reset-demo";
 import { RosterControls } from "@/components/roster-controls";
@@ -220,6 +221,8 @@ async function Overview({ searchParams }: { searchParams: PageProps<"/">["search
             )}
           </Card>
         </div>
+
+        <FairnessTable ctx={ctx} month={month} stats={summary.employees} />
 
         <Card>
           <CardHeader

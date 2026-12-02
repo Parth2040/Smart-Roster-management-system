@@ -12,7 +12,7 @@ A browser-based roster tool for a support-operations team that runs several proc
 
 | Area | What it does |
 |---|---|
-| **Overview** | Coverage %, hard vs preference issues, backups used, pods, brands at risk, setup checks, recent changes. Generate, auto-repair, regenerate and publish from here. |
+| **Overview** | Coverage %, hard vs preference issues, backups used, pods, brands at risk, setup checks, a **fairness report** (weekly offs, Sundays off, backup days and holidays worked per person), recent changes. Generate, auto-repair, regenerate and publish from here. |
 | **Roster** | Six views: **Company** (everyone, grouped by pod), **Coverage** (brand process × day heatmap: covered / covered with a backup / short / closed), **Pod**, **Brand**, **Process** and **Employee** (a calendar with own work and backup cover). Click a date to see who covers each brand process that day and who could step in. Click a cell to edit it; every edit is re-validated before you save. CSV export. |
 | **Conflicts** | Every issue with the reason it happened (who is off and why, who could cover and why they can't), up to five **fixes checked against the full roster** (each one says what it resolves and what it would break), one-click apply, and **Explain with AI**. |
 | **Changes** | Record an absence after the roster was made and preview two outcomes before saving: *if nobody steps in* and *after an automatic re-plan*. Then a full change log (hard issues before → after, what the engine moved, post-publish flag). |
@@ -165,7 +165,7 @@ At 60 people and 50 brands the current engine still runs in well under a second;
 ### 8. If you had one additional week to work on this, what would you improve first?
 
 1. **Comparison of alternative plans.** Generate two or three rosters with different weightings (coverage-first, preference-first, fairness-first) and show the trade-offs side by side.
-2. **A fairness report and longer-horizon fairness.** Carry Sunday-off and holiday-work counts across months, not just within one.
+2. **Longer-horizon fairness.** The fairness report covers one month; I'd carry Sunday-off, backup and holiday-work counts across months and feed them into weekly-off scoring, so the same people don't absorb extra work every month.
 3. **Role-based access and an approval flow** for pod leads, with notifications to the people whose days change, not just a webhook.
 4. **Excel / Google Sheets export** in the layout the ops team already uses, and import of the current roster to start from.
 5. **More end-to-end tests** in a real browser for the editing flows (the engine and server actions already have 60 tests).
