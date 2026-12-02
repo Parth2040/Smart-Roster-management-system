@@ -15,8 +15,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-      <body className="min-h-screen font-sans">
+    // suppressHydrationWarning: browser extensions often add attributes to <html> and <body>
+    // before React loads; this only ignores attribute differences on these two tags.
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} antialiased`} suppressHydrationWarning>
+      <body className="min-h-screen font-sans" suppressHydrationWarning>
         <div className="flex min-h-screen flex-col md:flex-row">
           <Sidebar />
           <main className="min-w-0 flex-1">

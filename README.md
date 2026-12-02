@@ -39,6 +39,7 @@ npm run typecheck
 npm run lint
 npm run build
 npm run seed         # reset the demo data (Supabase if configured, else the local file)
+npm run check        # typecheck + lint + tests in one go (run before every commit)
 ```
 
 ### With Supabase and Gemini
