@@ -2,7 +2,7 @@
 
 A browser-based roster tool for a support-operations team that runs several processes (CS, abandoned-cart conversion, NDR, returns, RTO) for many D2C brands. It plans a month for 30+ people, checks that every brand process is staffed on every day it operates, explains every conflict it can't solve, and absorbs changes such as a sick call without rebuilding the roster.
 
-**Live app:** _add the Vercel URL here_ · **Approach note:** [docs/APPROACH.md](docs/APPROACH.md)
+**Live app:** https://smart-roster-management-system-gilt.vercel.app · **Approach note:** [docs/APPROACH.md](docs/APPROACH.md)
 
 > All people, brands and data in the demo are fictional.
 
