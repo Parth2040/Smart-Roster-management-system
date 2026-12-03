@@ -10,7 +10,7 @@ describe("repository on the memory store", () => {
     const res = await seedDemo(store);
     expect(res.rosters).toEqual([
       { month: DEMO_PREV_MONTH, hard: 0 },
-      { month: DEMO_MONTH, hard: 1 },
+      { month: DEMO_MONTH, hard: 3 },
     ]);
     const cfg = await loadConfig(store);
     const demo = buildDemoConfig();
@@ -23,7 +23,7 @@ describe("repository on the memory store", () => {
     expect(jan?.row.status).toBe("DRAFT");
     expect(jan?.roster.entries.length).toBe(32 * 31);
     expect(jan?.roster.prev_tail?.length).toBe(32 * 14);
-    expect(validateRoster(cfg, jan!.roster).filter((i) => i.severity === "hard").length).toBe(1);
+    expect(validateRoster(cfg, jan!.roster).filter((i) => i.severity === "hard").length).toBe(3);
     expect((await loadRoster(store, DEMO_PREV_MONTH))?.row.status).toBe("PUBLISHED");
     expect((await listChanges(store, DEMO_MONTH)).length).toBe(1);
   });

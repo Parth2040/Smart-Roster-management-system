@@ -11,14 +11,20 @@ import type { Assignment, BrandProcess, CalendarRule, Config, Employee, Leave, S
  *     Aurora Skincare  – 3 people, one per process (CS / ACC / NDR)
  *     Zestly Foods     – 3 people SHARING CS, which needs 2 a day and 3 on Saturdays
  *     Nimbus Wellness  – 2 people; Retention is a rare skill (only 2 people company-wide)
- *     Velvet Vogue     – 2 people; ACC runs on an evening shift
+ *     Velvet Vogue     – 2 people; ACC runs on an evening shift (2 needed on the 30 Jan sale)
  *     Terra Organics   – 2 people sharing CS, one of them also owns NDR (overlap)
  * - One floater with no brand of their own (relief for the Comet pod).
  * - One person owning two brands (Karan: Petalcraft + Fernleaf Teas).
  * - Mixed calendars: 365-day, no public holidays, Sundays & holidays off,
  *   weekday/date headcount overrides (Zestly Saturdays, Orbit's Republic Day sale).
- * - January 2027 leaves, including one deliberately impossible day
- *   (29 Jan: both people trained in Retention are away).
+ * - January 2027 leaves, including three deliberately impossible days, each
+ *   for a different reason:
+ *     15 Jan: Nimbus Retention has nobody on a public holiday (both people
+ *             trained in Retention are away);
+ *     21 Jan: Velvet's evening desk has nobody (owner sick, floater on leave,
+ *             everyone else trained is on the general shift);
+ *     30 Jan: Velvet's sale day needs 2 on the evening desk, only 1 can do it
+ *             (the floater is on leave).
  */
 
 export const DEMO_MONTH = "2027-01";
@@ -128,7 +134,7 @@ const BRANDS: BrandSpec[] = [
   { id: "nimbus", name: "Nimbus Wellness", pod: "pod-comet", processes: [["cs", "ALL_365", 0.6], ["ret", "ALL_365", 0.6]], owners: { imran: ["cs"], riya: ["ret"] } },
   {
     id: "velvet", name: "Velvet Vogue", pod: "pod-comet",
-    processes: [["cs", "NO_PH", 0.6], ["acc", "NO_SUN_PH", 0.6, { shift: "EVENING" }]],
+    processes: [["cs", "NO_PH", 0.6], ["acc", "NO_SUN_PH", 0.6, { shift: "EVENING", day_overrides: { "2027-01-30": 2 } }]],
     owners: { dev: ["cs"], sana: ["acc"] },
   },
   { id: "cedar", name: "Cedar & Co", pod: "pod-comet", processes: [["cs", "NO_PH", 0.4], ["ndr", "NO_PH", 0.25]], owners: { aisha: ["cs", "ndr"] } },
@@ -159,8 +165,11 @@ const LEAVES: [string, string, string, Leave["type"], Leave["status"], string][]
   ["tanvi", "2027-01-11", "2027-01-12", "PLANNED", "PENDING", "Personal work (awaiting approval)"],
   ["karan", "2027-01-18", "2027-01-20", "PLANNED", "APPROVED", "Sister's wedding"],
   ["neha", "2027-01-22", "2027-01-23", "PLANNED", "APPROVED", "Out of town"],
-  ["kavya", "2027-01-28", "2027-01-29", "PLANNED", "APPROVED", "Family function"],
-  ["riya", "2027-01-29", "2027-01-29", "SICK", "APPROVED", "Medical appointment"],
+  ["kavya", "2027-01-14", "2027-01-15", "PLANNED", "APPROVED", "Family function"],
+  ["riya", "2027-01-15", "2027-01-15", "SICK", "APPROVED", "Medical appointment"],
+  ["sana", "2027-01-21", "2027-01-21", "SICK", "APPROVED", "Fever"],
+  ["yash", "2027-01-21", "2027-01-21", "PLANNED", "APPROVED", "Bank work"],
+  ["yash", "2027-01-30", "2027-01-30", "PLANNED", "APPROVED", "Cousin's engagement"],
 ];
 
 const rules: Record<Exclude<CalendarRule, "CUSTOM">, { working_days: Weekday[]; open_on_holidays: boolean }> = {

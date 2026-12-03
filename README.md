@@ -18,7 +18,7 @@ A browser-based roster tool for a support-operations team that runs several proc
 | **Changes** | Record an absence after the roster was made and preview two outcomes before saving: *if nobody steps in* and *after an automatic re-plan*. Then a full change log (hard issues before → after, what the engine moved, post-publish flag). |
 | **Setup** | People (rest rules, preferred offs, skills, capacity), pods and leads, brands, each brand's **process calendars** (365 days / no public holidays / Sundays and public holidays off / custom days, min staff, weekday or date overrides, shift, effort), owners and designated backups, processes, holidays, leave (with approval). Everything is editable without code changes. |
 
-Brief scenarios are one click away on the Overview page: *sole owner calls in sick*, *one of three on a shared process is out*, *a pod lead is away for a week*.
+Brief scenarios are one click away at the top of the Changes page: *sole owner calls in sick*, *one of three on a shared process is out*, *a pod lead is away for a week*.
 
 ---
 
@@ -137,7 +137,7 @@ Demo: Priya Nair runs every process for Brewhaus Coffee (CS is open 365 days); s
 - **If nobody steps in:** "Brewhaus Coffee · CS has nobody working on Wed 13 Jan", the same for ACC, and the brands affected.
 - **After automatic re-plan:** the engine finds a trained colleague with capacity and a compatible shift, in order (designated backup → same pod → other pod, preferring someone already on that brand, then the lightest load). If nobody is free, it tries moving a trained colleague's weekly off within the week. It shows exactly which cells change; everyone else's days stay as they are.
 
-If no fix exists, the gap stays visible as a hard issue with the reason and the manager's options. The demo has a deliberate impossible day: on 29 Jan Riya (the RET owner) is sick and Kavya (the only other person trained for RET) is on planned leave. The app says exactly that, and suggests training someone, moving the leave, or a day override if the client agrees. Publishing anyway needs a written reason that is logged.
+If no fix exists, the gap stays visible as a hard issue with the reason and the manager's options. The demo has three deliberately impossible days, each for a different reason. On 15 Jan, a public holiday, Riya (the RET owner) is sick and Kavya (the only other person trained for RET) is on planned leave. On 21 Jan Velvet Vogue's evening ACC desk has nobody: Sana is sick, the floater is on leave, and everyone else trained is already on the general shift. On 30 Jan Velvet's sale day needs 2 people on that evening desk and only 1 is possible. The app says exactly that for each, and suggests training someone, moving the leave, or a day override if the client agrees. Publishing anyway needs a written reason that is logged.
 
 ### 5. How does your system handle conflicting requirements or insufficient staffing?
 
@@ -176,7 +176,7 @@ At 60 people and 50 brands the current engine still runs in well under a second;
 ## Project structure
 
 ```
-app/                  pages (overview, roster, issues, changes, setup/*, about) and server actions
+app/                  pages (overview, roster, issues, changes, setup/*) and server actions
   actions/            roster.ts, setup.ts, ai.ts (+ tests)
 components/           UI: roster grids, cell editor, day panel, issues board, change desk, setup forms
 lib/engine/           the scheduling engine (pure TypeScript) and its tests
@@ -193,4 +193,4 @@ supabase/schema.sql   Postgres schema (RLS on, no policies)
 - **25 brands:** 20 run by one person (80%); 3 with two people; 2 with three. Includes brands split by process (Aurora) and a process shared by three people (Zestly Foods CS, 2 needed daily, 3 on Saturdays).
 - **43 brand processes:** 12 open 365 days, 16 closed on public holidays, 15 closed on Sundays and public holidays. One evening-shift process; date overrides such as "2 on Republic Day".
 - **Holidays:** 25 Dec, 1 Jan, 15 Jan (Makar Sankranti), 26 Jan (Republic Day). Leave includes a pending request and a comp-off.
-- **December 2026** is published with no hard issues. **January 2027** is a draft with 99.9% coverage and one deliberate, explained impossible day.
+- **December 2026** is published with no hard issues. **January 2027** is a draft with 99.8% coverage and three deliberate, explained conflicts: two days with nobody available (a rare skill; an evening shift) and one short-staffed sale day.

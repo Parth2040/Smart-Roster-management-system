@@ -29,7 +29,8 @@ export function indexIssues(issues: Issue[]): IssueIndex {
 }
 
 /** People grouped by pod (pods in name order, then people without a pod). */
-export function groupByPod(ctx: Context, people: Employee[]): { podId: string | null; name: string; people: Employee[] }[] {
+/** People grouped by pod, each pod's lead listed first. */
+export function groupByPod(ctx: Context, people: Employee[]): { podId: string | null; name: string; leadId: string | null; people: Employee[] }[] {
   const groups = new Map<string | null, Employee[]>();
   for (const e of people) {
     const k = e.pod_id && ctx.podNameById.has(e.pod_id) ? e.pod_id : null;
@@ -37,7 +38,16 @@ export function groupByPod(ctx: Context, people: Employee[]): { podId: string | 
     groups.get(k)!.push(e);
   }
   return [...groups.entries()]
-    .map(([podId, list]) => ({ podId, name: podId ? ctx.podNameById.get(podId)! : "No pod", people: list.sort((a, b) => a.name.localeCompare(b.name)) }))
+    .map(([podId, list]) => {
+      const leadId = ctx.config.pods.find((p) => p.id === podId)?.lead_id ?? null;
+      const rank = (e: Employee) => (e.id === leadId ? 0 : 1);
+      return {
+        podId,
+        name: podId ? ctx.podNameById.get(podId)! : "No pod",
+        leadId,
+        people: list.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)),
+      };
+    })
     .sort((a, b) => (a.podId === null ? 1 : b.podId === null ? -1 : a.name.localeCompare(b.name)));
 }
 

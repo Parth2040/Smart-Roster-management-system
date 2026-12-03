@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { AlertOctagon, ArrowRight, FlaskConical } from "lucide-react";
+import { AlertOctagon, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { FairnessTable } from "@/components/fairness-table";
 import { PageHeader } from "@/components/page-header";
@@ -11,7 +11,6 @@ import { formatMonth, formatTimestamp } from "@/lib/engine/dates";
 import { RosterModel } from "@/lib/engine/model";
 import { summarize } from "@/lib/engine/stats";
 import { ISSUE_TITLES, sortIssues } from "@/lib/engine/validate";
-import { DEMO_MONTH, DEMO_SCENARIOS } from "@/lib/seed/demo";
 import { getWorkspace, resolveMonth } from "@/lib/server/data";
 import { CHANGE_KIND_LABEL, SEVERITY_META } from "@/lib/ui/status";
 
@@ -95,58 +94,36 @@ async function Overview({ searchParams }: { searchParams: PageProps<"/">["search
           <Stat label="Fully covered days" value={`${summary.daysFullyCovered}/${ctx.days.length}`} hint={`${ctx.employees.length} people · ${ctx.bps.length} brand processes`} />
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-3">
-          <Card className="xl:col-span-2">
-            <CardHeader
-              title="Needs attention"
-              description={hard.length ? "Hard-rule conflicts, earliest first. Each one comes with checked fixes." : "No hard-rule conflicts in this roster."}
-              actions={
-                <LinkButton href={`/issues?month=${month}`} size="sm">
-                  All conflicts <ArrowRight className="size-3.5" aria-hidden />
-                </LinkButton>
-              }
-            />
-            {ordered.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-emerald-700">Every brand process is covered on every operating day, and every person gets their rest.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {ordered.slice(0, 6).map((i) => (
-                  <li key={i.key}>
-                    <Link href={`/issues?month=${month}&issue=${encodeURIComponent(i.key)}`} className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50">
-                      <AlertOctagon className="mt-0.5 size-4 shrink-0 text-red-600" aria-hidden />
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-slate-900">{i.message}</div>
-                        <div className="mt-0.5 line-clamp-2 text-xs text-slate-500">{i.details.join(" ")}</div>
-                      </div>
-                      <Badge className={`ml-auto ${SEVERITY_META.hard.badge}`}>{ISSUE_TITLES[i.code]}</Badge>
-                    </Link>
-                  </li>
-                ))}
-                {ordered.length > 6 ? <li className="px-4 py-2 text-xs text-slate-500">and {ordered.length - 6} more…</li> : null}
-              </ul>
-            )}
-          </Card>
-
-          <Card>
-            <CardHeader title="Try a change" description="The brief's scenarios on the demo month. Preview the impact before applying." />
+        <Card>
+          <CardHeader
+            title="Needs attention"
+            description={hard.length ? "Hard-rule conflicts, earliest first. Each one comes with checked fixes." : "No hard-rule conflicts in this roster."}
+            actions={
+              <LinkButton href={`/issues?month=${month}`} size="sm">
+                All conflicts <ArrowRight className="size-3.5" aria-hidden />
+              </LinkButton>
+            }
+          />
+          {ordered.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-emerald-700">Every brand process is covered on every operating day, and every person gets their rest.</p>
+          ) : (
             <ul className="divide-y divide-slate-100">
-              {DEMO_SCENARIOS.map((s) => (
-                <li key={s.id} className="px-4 py-3">
-                  <div className="flex items-start gap-2">
-                    <FlaskConical className="mt-0.5 size-4 shrink-0 text-indigo-600" aria-hidden />
+              {ordered.slice(0, 6).map((i) => (
+                <li key={i.key}>
+                  <Link href={`/issues?month=${month}&issue=${encodeURIComponent(i.key)}`} className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50">
+                    <AlertOctagon className="mt-0.5 size-4 shrink-0 text-red-600" aria-hidden />
                     <div className="min-w-0">
-                      <div className="text-sm font-medium">{s.title}</div>
-                      <p className="mt-0.5 text-xs text-slate-500">{s.description}</p>
-                      <Link href={`/changes?month=${DEMO_MONTH}&scenario=${s.id}`} className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline">
-                        Preview impact <ArrowRight className="size-3" aria-hidden />
-                      </Link>
+                      <div className="text-sm font-medium text-slate-900">{i.message}</div>
+                      <div className="mt-0.5 line-clamp-2 text-xs text-slate-500">{i.details.join(" ")}</div>
                     </div>
-                  </div>
+                    <Badge className={`ml-auto ${SEVERITY_META.hard.badge}`}>{ISSUE_TITLES[i.code]}</Badge>
+                  </Link>
                 </li>
               ))}
+              {ordered.length > 6 ? <li className="px-4 py-2 text-xs text-slate-500">and {ordered.length - 6} more…</li> : null}
             </ul>
-          </Card>
-        </div>
+          )}
+        </Card>
 
         <div className="grid gap-4 xl:grid-cols-3">
           <Card>

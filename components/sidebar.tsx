@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, BookOpen, CalendarDays, History, LayoutDashboard, Settings2 } from "lucide-react";
+import { AlertTriangle, CalendarDays, History, LayoutDashboard, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -12,7 +12,6 @@ const NAV = [
   { href: "/issues", label: "Conflicts", icon: AlertTriangle, keepMonth: true },
   { href: "/changes", label: "Changes", icon: History, keepMonth: true },
   { href: "/setup", label: "Setup", icon: Settings2, keepMonth: false },
-  { href: "/about", label: "How it works", icon: BookOpen, keepMonth: false },
 ] as const;
 
 function NavLinks({ month, pathname }: { month: string | null; pathname: string | null }) {

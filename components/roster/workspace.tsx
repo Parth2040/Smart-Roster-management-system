@@ -122,7 +122,8 @@ export function RosterWorkspace({
     const sortBps = (list: string[]) => [...list].sort((a, b) => ctx.bpLabel(a).localeCompare(ctx.bpLabel(b)));
     if (view === "pod" && selectedId) {
       const brands = new Set(config.brands.filter((b) => b.pod_id === selectedId).map((b) => b.id));
-      const people = ctx.employees.filter((e) => e.pod_id === selectedId);
+      const leadId = ctx.config.pods.find((p) => p.id === selectedId)?.lead_id;
+      const people = ctx.employees.filter((e) => e.pod_id === selectedId).sort((a, b) => Number(b.id === leadId) - Number(a.id === leadId));
       const peopleIds = new Set(people.map((p) => p.id));
       return {
         bpIds: sortBps(ctx.bps.filter((b) => brands.has(b.brand_id)).map((b) => b.id)),
@@ -274,7 +275,7 @@ export function RosterWorkspace({
         <>
           <Legend coverage />
           <CoverageGrid ctx={ctx} model={model} bpIds={scope.bpIds} issues={index} onDay={setDay} selectedDay={day} />
-          <h3 className="pt-2 text-sm font-semibold text-slate-900">{view === "brand" ? "Owners, backups and anyone who covered" : view === "process" ? "Owners of this process" : "People in this pod"}</h3>
+          <h3 className="pt-2 text-sm font-semibold text-slate-900">{view === "brand" ? "Owners, backups and anyone who covered" : view === "process" ? "Owners of this process" : podHeading(ctx, selectedId)}</h3>
           {scope.people.length ? (
             <PeopleGrid ctx={ctx} model={model} people={scope.people} grouped={view !== "pod"} issues={index} onCell={(e, d) => setCell({ employeeId: e, date: d })} onDay={setDay} selectedDay={day} edited={edited} />
           ) : (
@@ -394,4 +395,9 @@ function Metric({ label, value }: { label: string; value: number }) {
       <dd className="font-semibold tabular-nums">{value}</dd>
     </div>
   );
+}
+
+function podHeading(ctx: Context, podId: string | null): string {
+  const leadId = ctx.config.pods.find((p) => p.id === podId)?.lead_id;
+  return leadId ? `People in this pod · Lead: ${ctx.employeeName(leadId)}` : "People in this pod";
 }

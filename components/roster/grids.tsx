@@ -105,7 +105,7 @@ function PodRows({
 }: {
   ctx: Context;
   model: RosterModel;
-  group: { name: string; people: Employee[] };
+  group: { name: string; leadId?: string | null; people: Employee[] };
   showGroup: boolean;
   issues: IssueIndex;
   onCell?: (employeeId: string, date: ISODate) => void;
@@ -118,6 +118,7 @@ function PodRows({
         <tr>
           <th scope="rowgroup" colSpan={ctx.days.length + 1} className="sticky left-0 border-b border-slate-200 bg-slate-50 px-3 py-1 text-left text-[11px] font-semibold tracking-wide text-slate-600 uppercase">
             {group.name}
+            {group.leadId ? <span className="ml-2 font-normal tracking-normal normal-case text-slate-500">Lead: {ctx.employeeName(group.leadId)}</span> : null}
           </th>
         </tr>
       ) : null}
@@ -129,7 +130,10 @@ function PodRows({
               <div className="w-40 truncate text-[12px] font-medium text-slate-800" title={emp.name}>
                 {emp.name}
               </div>
-              <div className="text-[10px] text-slate-500">{owned ? `owns ${owned}` : "floater"}</div>
+              <div className="text-[10px] text-slate-500">
+                {ctx.config.pods.some((p) => p.lead_id === emp.id) ? "pod lead · " : ""}
+                {owned ? `owns ${owned}` : "floater"}
+              </div>
             </th>
             {ctx.days.map((d) => {
               const en = model.entry(emp.id, d);

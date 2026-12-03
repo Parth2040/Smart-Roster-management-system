@@ -92,29 +92,41 @@ export async function explainIssue(config: Config, roster: Roster, issue: Issue)
   const key = process.env.GEMINI_API_KEY;
   if (!key) return { text: templateExplanation(facts), source: "template", notice: "Set GEMINI_API_KEY to get AI-written explanations." };
 
-  const model = process.env.GEMINI_MODEL || "gemini-flash-latest";
-  try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM }] },
-        contents: [{ role: "user", parts: [{ text: `Facts (JSON):\n${JSON.stringify(facts, null, 1)}\n\nExplain this conflict for the manager.` }] }],
-      }),
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => "");
-      throw new Error(`Gemini returned ${res.status}${body ? `: ${body.slice(0, 200)}` : ""}`);
+  // Busy models answer 503/429: try the configured model, then a lighter one,
+  // and only then fall back to the template.
+  const models = [...new Set([process.env.GEMINI_MODEL || "gemini-flash-latest", FALLBACK_MODEL])];
+  const prompt = `Facts (JSON):\n${JSON.stringify(facts, null, 1)}\n\nExplain this conflict for the manager.`;
+  for (const model of models) {
+    try {
+      const text = await callGemini(key, model, prompt);
+      return { text, source: "gemini", model };
+    } catch (err) {
+      console.warn(`AI explanation with ${model} failed: ${err instanceof Error ? err.message : String(err)}`);
     }
-    const json = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-    const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim();
-    if (!text) throw new Error("Gemini returned an empty answer");
-    return { text, source: "gemini", model };
-  } catch (err) {
-    console.warn(`AI explanation failed, using template: ${err instanceof Error ? err.message : String(err)}`);
-    return { text: templateExplanation(facts), source: "template", notice: "The AI service could not be reached, so this explanation was written from the engine's own facts." };
   }
+  return { text: templateExplanation(facts), source: "template", notice: "The AI service could not be reached, so this explanation was written from the engine's own facts." };
+}
+
+const FALLBACK_MODEL = "gemini-flash-lite-latest";
+
+async function callGemini(key: string, model: string, prompt: string): Promise<string> {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Gemini returned ${res.status}${body ? `: ${body.slice(0, 200)}` : ""}`);
+  }
+  const json = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim();
+  if (!text) throw new Error("Gemini returned an empty answer");
+  return text;
 }
 
 export function describeIssueDate(issue: Issue): string {

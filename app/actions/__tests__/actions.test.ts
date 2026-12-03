@@ -191,7 +191,7 @@ describe("setup actions", () => {
 
 describe("AI explanation", () => {
   it("falls back to a template explanation without an API key", async () => {
-    const issue = (await hard())[0];
+    const issue = (await hard()).find((i) => i.brand_process_id === "bp-nimbus-ret")!;
     const res = await explainIssueAction({ month: DEMO_MONTH, issueKey: issue.key });
     expect(res.ok).toBe(true);
     if (res.ok) {
@@ -202,7 +202,7 @@ describe("AI explanation", () => {
 
   it("uses Gemini when configured and falls back if it fails", async () => {
     process.env.GEMINI_API_KEY = "test-key";
-    const issue = (await hard())[0];
+    const issue = (await hard()).find((i) => i.brand_process_id === "bp-nimbus-ret")!;
     const ok = vi.fn(async () => Response.json({ candidates: [{ content: { parts: [{ text: "**What is wrong** test" }] } }] }));
     vi.stubGlobal("fetch", ok);
     const res = await explainIssueAction({ month: DEMO_MONTH, issueKey: issue.key });

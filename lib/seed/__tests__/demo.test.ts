@@ -42,10 +42,14 @@ describe("demo dataset", () => {
     expect(validateSetup(buildDemoConfig()).filter((i) => i.severity === "hard")).toEqual([]);
   });
 
-  it("December is fully valid and January has exactly the one deliberate conflict", () => {
+  it("December is fully valid and January has exactly the three deliberate conflicts", () => {
     const { dec, jan } = demo();
     expect(hard(dec.issues)).toEqual([]);
-    expect(hard(jan.issues).map((i) => [i.code, i.brand_process_id, i.date])).toEqual([["COVERAGE_GAP", "bp-nimbus-ret", "2027-01-29"]]);
+    expect(hard(jan.issues).map((i) => [i.code, i.brand_process_id, i.date])).toEqual([
+      ["COVERAGE_GAP", "bp-nimbus-ret", "2027-01-15"],
+      ["COVERAGE_GAP", "bp-velvet-acc", "2027-01-21"],
+      ["UNDERSTAFFED", "bp-velvet-acc", "2027-01-30"],
+    ]);
     expect(jan.roster.entries.length).toBe(32 * daysInMonth(DEMO_MONTH).length);
   });
 
