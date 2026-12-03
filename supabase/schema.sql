@@ -151,3 +151,10 @@ alter table leaves          enable row level security;
 alter table rosters         enable row level security;
 alter table roster_entries  enable row level security;
 alter table roster_changes  enable row level security;
+
+-- Newer Supabase projects do not give the API roles access to tables made in
+-- SQL. Only the server's service-role key may read and write; anon and
+-- authenticated get nothing (and RLS has no policies for them anyway).
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
