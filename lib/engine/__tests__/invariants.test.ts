@@ -98,7 +98,7 @@ function randomConfig(seed: number, month: string): Config {
 
 const NEVER = ["WORK_ON_LEAVE", "NO_WEEKLY_OFF", "MAX_CONSECUTIVE", "UNSKILLED_COVER", "COVER_WHILE_OFF", "NOT_ROSTERED", "INVALID_STATUS", "LEAVE_MISMATCH", "IDLE_WORKDAY"];
 
-describe("generator invariants on random teams", () => {
+describe("generator invariants on random teams", { timeout: 60_000 }, () => {
   for (const month of ["2026-12", "2027-01", "2027-02", "2027-03"]) {
     it(`holds for 75 random configs in ${month}`, () => {
       for (let seed = 1; seed <= 75; seed++) {

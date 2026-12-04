@@ -214,7 +214,7 @@ async function Overview({ searchParams }: { searchParams: PageProps<"/">["search
             <p className="px-4 py-4 text-sm text-slate-500">No changes recorded for this month.</p>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {ws.changes.slice(0, 5).map((c) => (
+              {ws.changes.slice(0, 3).map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm">
                   <Badge>{CHANGE_KIND_LABEL[c.kind] ?? c.kind}</Badge>
                   <span className="min-w-0 flex-1 text-slate-800">{c.summary}</span>
