@@ -67,6 +67,11 @@ export function impactOf(month: MonthKey, before: Issue[], after: Issue[], cells
 /**
  * Save a changed roster, log the change and, if the roster was already
  * published, bump its version and notify the webhook.
+ *
+ * `beforeConfig` is the setup as it was before the change that caused this
+ * save (a new leave, a holiday). The "before" issue count is taken against it,
+ * so a roster that was fine yesterday is not reported as already broken by a
+ * leave that was only just recorded.
  */
 export async function commitRoster(
   store: Store,
@@ -77,12 +82,13 @@ export async function commitRoster(
   summary: string,
   notes: PlanNote[] = [],
   extra: Record<string, unknown> = {},
+  beforeConfig: Config = config,
 ): Promise<ChangeImpact> {
   const month = before.month;
   const row = await getRosterRow(store, month);
   const published = row?.status === "PUBLISHED";
   const changed = changedEntries(before.entries, after.entries);
-  const beforeIssues = validateRoster(config, before);
+  const beforeIssues = validateRoster(beforeConfig, before);
   const afterIssues = validateRoster(config, after);
   const impact = impactOf(month, beforeIssues, afterIssues, changed.length, notes);
   if (changed.length > 0) await saveRoster(store, month, changed, { bumpVersion: published });
@@ -106,15 +112,18 @@ export async function rosterMonthsInRange(store: Store, start: string, end: stri
   return out;
 }
 
-/** Re-plan the given months with minimal change after a dated fact changed (leave, holiday). */
-export async function replanMonths(store: Store, months: MonthKey[], kind: string, summary: string): Promise<ChangeImpact[]> {
+/**
+ * Re-plan the given months with minimal change after a dated fact changed (leave, holiday).
+ * Pass the setup as it was before that change so the log compares like with like.
+ */
+export async function replanMonths(store: Store, months: MonthKey[], kind: string, summary: string, beforeConfig?: Config): Promise<ChangeImpact[]> {
   const config = await loadConfig(store);
   const out: ChangeImpact[] = [];
   for (const month of months) {
     const stored = await loadRoster(store, month);
     if (!stored) continue;
     const res = repairRoster(config, stored.roster);
-    out.push(await commitRoster(store, config, stored.roster, res.roster, kind, summary, res.notes));
+    out.push(await commitRoster(store, config, stored.roster, res.roster, kind, summary, res.notes, {}, beforeConfig ?? config));
   }
   return out;
 }

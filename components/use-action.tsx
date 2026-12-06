@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2, XCircle } from "lucide-react";
-import { useCallback, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import type { ActionResult } from "@/lib/server/result";
 import { cx } from "@/lib/ui/status";
 
@@ -15,6 +15,11 @@ export type Notice = { tone: "ok" | "error"; text: string } | null;
 export function useAction() {
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<Notice>(null);
+
+  // Pages stay mounted (hidden) while another page is open, so a result
+  // message would still be showing on return, long after it was news.
+  // Leaving the page clears it.
+  useEffect(() => () => setNotice(null), []);
 
   const run = useCallback(<T,>(fn: () => Promise<ActionResult<T>>, onDone?: (res: ActionResult<T>) => void) => {
     setNotice(null);

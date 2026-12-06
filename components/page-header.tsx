@@ -5,6 +5,7 @@ import { formatMonth, formatTimestamp, shiftMonth } from "@/lib/engine/dates";
 import type { MonthKey } from "@/lib/engine/types";
 import type { RosterRow } from "@/lib/db/types";
 import type { StoreKind } from "@/lib/server/data";
+import { MonthLink } from "./month-link";
 import { Badge } from "./ui";
 
 function monthHref(path: string, month: MonthKey, query: Record<string, string> = {}) {
@@ -12,29 +13,35 @@ function monthHref(path: string, month: MonthKey, query: Record<string, string> 
   return `${path}?${q.toString()}`;
 }
 
-export function MonthSwitcher({ path, month, rosters, query }: { path: string; month: MonthKey; rosters: RosterRow[]; query?: Record<string, string> }) {
+/**
+ * Previous / next month and a list of the months that have a roster.
+ * `keep` names address parameters to carry over from the page as it is now
+ * (the roster uses it so a month switch stays on the open view).
+ */
+export function MonthSwitcher({ path, month, rosters, query, keep }: { path: string; month: MonthKey; rosters: RosterRow[]; query?: Record<string, string>; keep?: string[] }) {
   const known = rosters.map((r) => r.month);
+  const link = (m: MonthKey, props: { className: string; "aria-label"?: string }, children: ReactNode, key?: string) =>
+    keep?.length ? (
+      <MonthLink key={key} path={path} month={m} keep={keep} query={query} {...props}>
+        {children}
+      </MonthLink>
+    ) : (
+      <Link key={key} href={monthHref(path, m, query)} {...props}>
+        {children}
+      </Link>
+    );
   return (
     <div className="flex items-center gap-1">
-      <Link href={monthHref(path, shiftMonth(month, -1), query)} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Previous month">
-        <ChevronLeft className="size-4" />
-      </Link>
+      {link(shiftMonth(month, -1), { className: "rounded-md p-1.5 text-slate-500 hover:bg-slate-100", "aria-label": "Previous month" }, <ChevronLeft className="size-4" />)}
       <details key={month} className="relative">
         <summary className="cursor-pointer list-none rounded-md px-2 py-1 text-sm font-semibold text-slate-900 hover:bg-slate-100">{formatMonth(month)}</summary>
         <div className="absolute left-0 z-30 mt-1 w-48 rounded-md border border-slate-200 bg-white p-1 shadow-lg">
           <div className="px-2 py-1 text-[11px] font-medium text-slate-500 uppercase">Rosters</div>
           {known.length === 0 ? <div className="px-2 py-1 text-xs text-slate-500">None yet</div> : null}
-          {known.map((m) => (
-            <Link key={m} href={monthHref(path, m, query)} className="block rounded px-2 py-1 text-sm hover:bg-slate-100">
-              {formatMonth(m)}
-              {m === month ? " ✓" : ""}
-            </Link>
-          ))}
+          {known.map((m) => link(m, { className: "block rounded px-2 py-1 text-sm hover:bg-slate-100" }, `${formatMonth(m)}${m === month ? " ✓" : ""}`, m))}
         </div>
       </details>
-      <Link href={monthHref(path, shiftMonth(month, 1), query)} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Next month">
-        <ChevronRight className="size-4" />
-      </Link>
+      {link(shiftMonth(month, 1), { className: "rounded-md p-1.5 text-slate-500 hover:bg-slate-100", "aria-label": "Next month" }, <ChevronRight className="size-4" />)}
     </div>
   );
 }
@@ -71,6 +78,7 @@ export function PageHeader({
   rosterRow,
   storeKind,
   query,
+  keep,
   actions,
 }: {
   title: string;
@@ -81,6 +89,8 @@ export function PageHeader({
   rosterRow?: RosterRow | null;
   storeKind?: StoreKind;
   query?: Record<string, string>;
+  /** Address parameters the month switcher carries over from the page as it is now. */
+  keep?: string[];
   actions?: ReactNode;
 }) {
   return (
@@ -89,7 +99,7 @@ export function PageHeader({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="text-lg font-semibold text-slate-900">{title}</h1>
-            {month && path ? <MonthSwitcher path={path} month={month} rosters={rosters ?? []} query={query} /> : null}
+            {month && path ? <MonthSwitcher path={path} month={month} rosters={rosters ?? []} query={query} keep={keep} /> : null}
             {month ? <RosterStatusBadge row={rosterRow ?? null} /> : null}
             {storeKind ? <StorageNote kind={storeKind} /> : null}
           </div>

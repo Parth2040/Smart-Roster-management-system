@@ -243,7 +243,7 @@ export async function saveHolidayAction(input: z.input<typeof holidaySchema>): P
     if (config.holidays.some((h) => h.id === row.id && h.id !== v.id)) row.id = newId("hol");
     await store.upsert("holidays", [row]);
     const dates = existing && existing.date !== v.date ? [existing.date, v.date].sort() : [v.date, v.date];
-    const impacts = await replanMonths(store, await rosterMonthsInRange(store, dates[0], dates[1]), "HOLIDAY", `Holiday ${row.name} on ${row.date}`);
+    const impacts = await replanMonths(store, await rosterMonthsInRange(store, dates[0], dates[1]), "HOLIDAY", `Holiday ${row.name} on ${row.date}`, config);
     refreshAll();
     const detail = describeImpacts(impacts);
     return { message: `Saved holiday ${row.name}.${detail ? ` Re-planned ${detail}.` : ""}` };
@@ -256,8 +256,9 @@ export async function deleteHolidayAction(idIn: string): Promise<ActionResult> {
     const store = await openStore();
     const [hol] = await store.select("holidays", { id });
     if (!hol) throw new UserError("That holiday no longer exists.");
+    const before = await loadConfig(store);
     await store.remove("holidays", { id });
-    const impacts = await replanMonths(store, await rosterMonthsInRange(store, hol.date, hol.date), "HOLIDAY", `Holiday ${hol.name} on ${hol.date} removed`);
+    const impacts = await replanMonths(store, await rosterMonthsInRange(store, hol.date, hol.date), "HOLIDAY", `Holiday ${hol.name} on ${hol.date} removed`, before);
     refreshAll();
     const detail = describeImpacts(impacts);
     return { message: `Removed ${hol.name}.${detail ? ` Re-planned ${detail}.` : ""}` };
@@ -287,7 +288,7 @@ export async function saveLeaveAction(input: z.input<typeof leaveSchema>): Promi
     const affects = row.status === "APPROVED" || existing?.status === "APPROVED";
     const span = affects ? leaveSpan(existing, row) : null;
     const impacts = span
-      ? await replanMonths(store, await rosterMonthsInRange(store, span[0], span[1]), "LEAVE", `${emp.name}: ${row.status === "APPROVED" ? "approved" : "pending"} ${row.type.toLowerCase().replace("_", "-")} ${row.start_date} to ${row.end_date}`)
+      ? await replanMonths(store, await rosterMonthsInRange(store, span[0], span[1]), "LEAVE", `${emp.name}: ${row.status === "APPROVED" ? "approved" : "pending"} ${row.type.toLowerCase().replace("_", "-")} ${row.start_date} to ${row.end_date}`, config)
       : [];
     refreshAll();
     const detail = describeImpacts(impacts);
@@ -303,6 +304,7 @@ export async function setLeaveStatusAction(idIn: string, statusIn: string): Prom
     const [leave] = await store.select("leaves", { id });
     if (!leave) throw new UserError("That leave no longer exists.");
     if (leave.status === status) return { message: "No change." };
+    const before = await loadConfig(store);
     await store.update("leaves", { id }, { status });
     const [emp] = await store.select("employees", { id: leave.employee_id });
     const impacts = await replanMonths(
@@ -310,6 +312,7 @@ export async function setLeaveStatusAction(idIn: string, statusIn: string): Prom
       await rosterMonthsInRange(store, String(leave.start_date).slice(0, 10), String(leave.end_date).slice(0, 10)),
       "LEAVE",
       `${emp?.name ?? "Leave"}: leave ${leave.start_date} to ${leave.end_date} ${status === "APPROVED" ? "approved" : "set back to pending"}`,
+      before,
     );
     refreshAll();
     const detail = describeImpacts(impacts);
@@ -323,6 +326,7 @@ export async function deleteLeaveAction(idIn: string): Promise<ActionResult> {
     const store = await openStore();
     const [leave] = await store.select("leaves", { id });
     if (!leave) throw new UserError("That leave no longer exists.");
+    const before = await loadConfig(store);
     await store.remove("leaves", { id });
     const [emp] = await store.select("employees", { id: leave.employee_id });
     const impacts =
@@ -332,6 +336,7 @@ export async function deleteLeaveAction(idIn: string): Promise<ActionResult> {
             await rosterMonthsInRange(store, String(leave.start_date).slice(0, 10), String(leave.end_date).slice(0, 10)),
             "LEAVE",
             `${emp?.name ?? "Leave"}: leave ${leave.start_date} to ${leave.end_date} cancelled`,
+            before,
           )
         : [];
     refreshAll();

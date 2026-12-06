@@ -17,6 +17,16 @@ export const SEVERITY_META: Record<Severity, { label: string; badge: string; rin
   info: { label: "Info", badge: "bg-slate-100 text-slate-700 ring-slate-200", ring: "ring-1 ring-slate-300", text: "text-slate-600" },
 };
 
+/** How a brand-process is staffed on a day (the coverage heatmap's four states). */
+export type CoverageState = "closed" | "owners" | "backup" | "short";
+
+export const COVERAGE_META: Record<CoverageState, { label: string; cell: string }> = {
+  owners: { label: "Covered by its owners", cell: "bg-emerald-100 text-emerald-800" },
+  backup: { label: "Covered with a backup", cell: "bg-indigo-200 font-semibold text-indigo-900" },
+  short: { label: "Short", cell: "bg-red-200 font-bold text-red-900" },
+  closed: { label: "Closed", cell: "bg-slate-50 text-slate-300" },
+};
+
 export const SHIFT_LABEL = { MORNING: "Morning", GENERAL: "General", EVENING: "Evening" } as const;
 
 export const CHANGE_KIND_LABEL: Record<string, string> = {

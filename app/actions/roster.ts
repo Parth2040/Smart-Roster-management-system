@@ -156,12 +156,12 @@ export async function recordAbsenceAction(input: z.input<typeof absenceSchema>):
       if (!stored) continue;
       if (a.mode === "repair") {
         const res = repairRoster(next, stored.roster);
-        impacts.push(await commitRoster(store, next, stored.roster, res.roster, "ABSENCE", `${summary}: re-planned automatically`, res.notes, { leave_id: leave.id, mode: a.mode }));
+        impacts.push(await commitRoster(store, next, stored.roster, res.roster, "ABSENCE", `${summary}: re-planned automatically`, res.notes, { leave_id: leave.id, mode: a.mode }, config));
       } else {
         const status = a.type === "COMP_OFF" ? "COMP_OFF" : "LEAVE";
         const actions: Action[] = datesBetween(a.start_date, a.end_date, month).map((date) => ({ type: "SET_STATUS", employee_id: emp.id, date, status }));
         const after = applyActions(stored.roster, actions, { manual: true, lock: false });
-        impacts.push(await commitRoster(store, next, stored.roster, after, "ABSENCE", `${summary}: days marked, gaps left for review`, [], { leave_id: leave.id, mode: a.mode }));
+        impacts.push(await commitRoster(store, next, stored.roster, after, "ABSENCE", `${summary}: days marked, gaps left for review`, [], { leave_id: leave.id, mode: a.mode }, config));
       }
     }
     refreshAll();

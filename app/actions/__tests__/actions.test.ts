@@ -116,6 +116,26 @@ describe("roster actions", () => {
     expect((await hard()).length).toBe(before);
   });
 
+  it("reports an absence against the roster as it stood before the leave was recorded", async () => {
+    const before = (await hard()).length;
+    const res = await recordAbsenceAction({ employee_id: "e-priya", start_date: "2027-01-13", end_date: "2027-01-13", type: "SICK", mode: "repair" });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    // The backup found by the re-plan closes the gap, so nothing got worse and nothing "improved" either.
+    expect(res.data?.[0]).toMatchObject({ hardBefore: before, hardAfter: before });
+    expect(res.message).not.toContain("→");
+    const log = (await listChanges(store, DEMO_MONTH)).find((c) => c.kind === "ABSENCE")!;
+    expect(log).toMatchObject({ hard_before: before, hard_after: before });
+    const jan = (await loadRoster(store, DEMO_MONTH))!.roster;
+    expect(jan.entries.find((e) => e.employee_id === "e-priya" && e.date === "2027-01-13")?.status).toBe("LEAVE");
+    expect(jan.entries.some((e) => e.date === "2027-01-13" && e.extra_cover.length > 0)).toBe(true);
+
+    // Mark-only on another day: the count rises from the true starting point.
+    const marked = await recordAbsenceAction({ employee_id: "e-priya", start_date: "2027-01-20", end_date: "2027-01-20", type: "SICK", mode: "mark" });
+    expect(marked.ok && marked.data?.[0].hardBefore).toBe(before);
+    expect(marked.ok && marked.data![0].hardAfter).toBeGreaterThan(before);
+  });
+
   it("regenerating keeps locked cells and returns a published roster to draft", async () => {
     await saveEditsAction({ month: DEMO_MONTH, actions: [{ type: "SET_STATUS", employee_id: "e-yash", date: "2027-01-20", status: "WEEK_OFF" }], acknowledged: true });
     await publishAction({ month: DEMO_MONTH, note: "test override" });

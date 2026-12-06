@@ -1,8 +1,9 @@
 "use client";
 
-import { Download, Save, Trash2, Undo2 } from "lucide-react";
+import { Download, Save, Trash2, Undo2, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { saveEditsAction } from "@/app/actions/roster";
 import { applyActions } from "@/lib/engine/apply";
 import { Context } from "@/lib/engine/context";
@@ -12,23 +13,28 @@ import { RosterModel } from "@/lib/engine/model";
 import type { Action, Config, ISODate, MonthKey, Roster } from "@/lib/engine/types";
 import { ISSUE_TITLES, sortIssues, validateRoster } from "@/lib/engine/validate";
 import type { RosterRow } from "@/lib/db/types";
-import { downloadText, indexIssues, rosterCsv } from "@/lib/ui/roster-view";
+import {
+  downloadText,
+  highlightDays,
+  indexIssues,
+  isScopedView,
+  parseRosterView,
+  pickSelection,
+  ROSTER_VIEWS,
+  rosterCsv,
+  viewOptions,
+  viewScope,
+  type Focus,
+  type RosterView,
+  type ScopedView,
+} from "@/lib/ui/roster-view";
 import { cx, SEVERITY_META, STATUS_META } from "@/lib/ui/status";
+import { PrintButton } from "../print-button";
 import { Badge, Button, Card, inputBase } from "../ui";
 import { NoticeBar, useAction } from "../use-action";
 import { CellEditor } from "./cell-editor";
 import { DayPanel } from "./day-panel";
 import { CoverageGrid, EmployeeCalendar, Legend, PeopleGrid } from "./grids";
-
-export type RosterView = "company" | "coverage" | "pod" | "brand" | "process" | "employee";
-export const ROSTER_VIEWS: { id: RosterView; label: string }[] = [
-  { id: "company", label: "Company" },
-  { id: "coverage", label: "Coverage" },
-  { id: "pod", label: "Pod" },
-  { id: "brand", label: "Brand" },
-  { id: "process", label: "Process" },
-  { id: "employee", label: "Employee" },
-];
 
 export function describeAction(ctx: Context, a: Action): string {
   const who = ctx.employeeName(a.employee_id);
@@ -44,32 +50,54 @@ export function describeAction(ctx: Context, a: Action): string {
   }
 }
 
-export function RosterWorkspace({
-  month,
-  config,
-  roster,
-  row,
-  initialView,
-  initialId,
-}: {
-  month: MonthKey;
-  config: Config;
-  roster: Roster;
-  row: RosterRow;
-  initialView: RosterView;
-  initialId: string | null;
-}) {
+/**
+ * The roster page: six views over one roster.
+ *
+ * The URL is the single source of truth for which view is open and what it
+ * shows (?view=pod&id=pod-atlas), so a link from anywhere in the app always
+ * lands on the view it names. (The page stays mounted while you visit other
+ * pages, so anything kept only in component state would ignore such links.)
+ *
+ * Every view is drawn from the same roster model, so a saved change, or an
+ * unsaved edit in the draft, shows in all six at once.
+ */
+export function RosterWorkspace({ month, config, roster, row }: { month: MonthKey; config: Config; roster: Roster; row: RosterRow }) {
   const ctx = useMemo(() => new Context(config, month), [config, month]);
-  const [view, setView] = useState<RosterView>(initialView);
-  const firstOf = (v: RosterView): string | null => {
-    if (v === "pod") return config.pods[0]?.id ?? null;
-    if (v === "brand") return [...config.brands].sort((a, b) => a.name.localeCompare(b.name))[0]?.id ?? null;
-    if (v === "process") return config.processes[0]?.id ?? null;
-    if (v === "employee") return [...ctx.employees].sort((a, b) => a.name.localeCompare(b.name))[0]?.id ?? null;
-    return null;
-  };
-  const [ids, setIds] = useState<Partial<Record<RosterView, string>>>(() => (initialId ? { [initialView]: initialId } : {}));
-  const selectedId = ids[view] ?? firstOf(view);
+  const params = useSearchParams();
+  const view = parseRosterView(params.get("view"));
+  const urlId = params.get("id");
+  const from = params.get("from");
+  const to = params.get("to");
+
+  /**
+   * The last pod / brand / process / person the user chose themselves (a
+   * selector pick, a clicked cell, a link that names one). Every tab opens on
+   * what belongs with it: click a person, and Pod shows their pod, Brand
+   * their brand. A tab click only follows the focus; it does not replace it.
+   */
+  const [focus, setFocus] = useState<Focus | null>(null);
+  /** The last choice made in each scoped view. */
+  const [remembered, setRemembered] = useState<Partial<Record<ScopedView, string>>>({});
+
+  const options = useMemo(() => viewOptions(ctx, view), [ctx, view]);
+  const urlChoice = isScopedView(view) && urlId && options.some((o) => o.id === urlId) ? urlId : null;
+  const selectedId = isScopedView(view) ? (urlChoice ?? pickSelection(ctx, view, { focus, remembered: remembered[view] })) : null;
+
+  // A view + selection that arrives in the address (a link, Back, a reload)
+  // counts as the user's choice, unless a tab click here just put it there.
+  const urlKey = `${view}|${urlChoice ?? ""}`;
+  const [seenKey, setSeenKey] = useState<string | null>(null);
+  const [followedKey, setFollowedKey] = useState<string | null>(null);
+  if (urlKey !== seenKey) {
+    setSeenKey(urlKey);
+    if (urlKey !== followedKey) {
+      if (followedKey) setFollowedKey(null);
+      if (isScopedView(view) && urlChoice) {
+        setFocus({ view, id: urlChoice });
+        setRemembered((m) => ({ ...m, [view]: urlChoice }));
+      }
+    }
+  }
 
   const [draft, setDraft] = useState<Action[]>([]);
   const [cell, setCell] = useState<{ employeeId: string; date: ISODate } | null>(null);
@@ -103,60 +131,44 @@ export function RosterWorkspace({
     }
     return s;
   }, [draft]);
+  const markedList = useMemo(() => highlightDays(ctx.days, from, to), [ctx, from, to]);
+  const marked = useMemo(() => new Set(markedList), [markedList]);
 
-  const syncUrl = (v: RosterView, id: string | null) => {
+  /** Update the address bar; the view re-renders from it (no server round trip). */
+  const writeUrl = (v: RosterView, id: string | null, keepHighlight = true) => {
     const q = new URLSearchParams({ month, view: v });
-    if (id && v !== "company" && v !== "coverage") q.set("id", id);
+    if (id && isScopedView(v)) q.set("id", id);
+    if (keepHighlight && from) {
+      q.set("from", from);
+      if (to) q.set("to", to);
+    }
     window.history.replaceState(null, "", `?${q.toString()}`);
   };
-  const choose = (v: RosterView, id?: string) => {
-    setView(v);
-    const next = id ?? ids[v] ?? firstOf(v);
-    if (id) setIds((m) => ({ ...m, [v]: id }));
-    syncUrl(v, next);
+
+  /** Tab click: open the view on whatever belongs with the focus. */
+  const openView = (v: RosterView) => {
+    const next = isScopedView(v) ? pickSelection(ctx, v, { focus, remembered: remembered[v] }) : null;
+    setFollowedKey(`${v}|${next ?? ""}`);
+    writeUrl(v, next);
   };
 
-  // ── Scope of the current view ──────────────────────────────────────────
-  const scope = useMemo(() => {
-    const allBps = ctx.bps.map((b) => b.id);
-    const sortBps = (list: string[]) => [...list].sort((a, b) => ctx.bpLabel(a).localeCompare(ctx.bpLabel(b)));
-    if (view === "pod" && selectedId) {
-      const brands = new Set(config.brands.filter((b) => b.pod_id === selectedId).map((b) => b.id));
-      const leadId = ctx.config.pods.find((p) => p.id === selectedId)?.lead_id;
-      const people = ctx.employees.filter((e) => e.pod_id === selectedId).sort((a, b) => Number(b.id === leadId) - Number(a.id === leadId));
-      const peopleIds = new Set(people.map((p) => p.id));
-      return {
-        bpIds: sortBps(ctx.bps.filter((b) => brands.has(b.brand_id)).map((b) => b.id)),
-        people,
-        issueFilter: (i: (typeof issues)[number]) => (i.brand_id ? brands.has(i.brand_id) : false) || i.employee_ids.some((e) => peopleIds.has(e)),
-      };
-    }
-    if (view === "brand" && selectedId) {
-      const bpIds = sortBps(ctx.bps.filter((b) => b.brand_id === selectedId).map((b) => b.id));
-      const ids = new Set<string>();
-      for (const bp of bpIds) {
-        for (const o of ctx.ownersOf(bp)) ids.add(o);
-        for (const b of ctx.backupsOf.get(bp) ?? []) ids.add(b);
-      }
-      for (const e of ctx.employees) for (const d of ctx.days) if (model.entry(e.id, d)?.extra_cover.some((b) => bpIds.includes(b))) ids.add(e.id);
-      return { bpIds, people: ctx.employees.filter((e) => ids.has(e.id)), issueFilter: (i: (typeof issues)[number]) => i.brand_id === selectedId };
-    }
-    if (view === "process" && selectedId) {
-      const bpIds = sortBps(ctx.bps.filter((b) => b.process_id === selectedId).map((b) => b.id));
-      const owners = new Set(bpIds.flatMap((b) => ctx.ownersOf(b)));
-      return {
-        bpIds,
-        people: ctx.employees.filter((e) => owners.has(e.id)),
-        issueFilter: (i: (typeof issues)[number]) => (i.brand_process_id ? ctx.bpById.get(i.brand_process_id)?.process_id === selectedId : false),
-      };
-    }
-    if (view === "employee" && selectedId) {
-      return { bpIds: ctx.primaryOf(selectedId), people: ctx.employees.filter((e) => e.id === selectedId), issueFilter: (i: (typeof issues)[number]) => i.employee_ids.includes(selectedId) };
-    }
-    return { bpIds: sortBps(allBps), people: ctx.employees, issueFilter: () => true };
-  }, [view, selectedId, ctx, config.brands, model]);
+  /** Selector: the user picks a pod / brand / process / person, which becomes the focus. */
+  const pick = (v: ScopedView, id: string) => {
+    setRemembered((m) => ({ ...m, [v]: id }));
+    setFocus({ view: v, id });
+    setFollowedKey(null);
+    writeUrl(v, id);
+  };
 
-  const scopedIssues = useMemo(() => sortIssues(issues.filter((i) => i.severity !== "info" && scope.issueFilter(i))), [issues, scope]);
+  /** Open a person's day, and make them the focus so the other tabs follow. */
+  const openCell = (employeeId: string, date: ISODate) => {
+    setCell({ employeeId, date });
+    setFocus({ view: "employee", id: employeeId });
+    setRemembered((m) => ({ ...m, employee: employeeId }));
+  };
+
+  const scope = useMemo(() => viewScope(ctx, model, view, selectedId), [ctx, model, view, selectedId]);
+  const scopedIssues = useMemo(() => sortIssues(issues.filter((i) => i.severity !== "info" && scope.includesIssue(i))), [issues, scope]);
   const hardNow = issues.filter((i) => i.severity === "hard").length;
   const hardBefore = baseIssues.filter((i) => i.severity === "hard").length;
   const addedHard = diff.added.filter((i) => i.severity === "hard");
@@ -175,22 +187,17 @@ export function RosterWorkspace({
     );
   };
 
-  const options =
-    view === "pod"
-      ? config.pods.map((p) => ({ id: p.id, name: p.name }))
-      : view === "brand"
-        ? [...config.brands].filter((b) => b.active).sort((a, b) => a.name.localeCompare(b.name)).map((b) => ({ id: b.id, name: b.name }))
-        : view === "process"
-          ? config.processes.map((p) => ({ id: p.id, name: `${p.name} (${p.code})` }))
-          : view === "employee"
-            ? [...ctx.employees].sort((a, b) => a.name.localeCompare(b.name)).map((e) => ({ id: e.id, name: e.name }))
-            : [];
-
   const employee = view === "employee" && selectedId ? ctx.employeeById.get(selectedId) : undefined;
+  const peopleHeading =
+    view === "pod" ? podHeading(ctx, selectedId) : view === "brand" ? "Owners, backups and anyone covering" : view === "process" ? "Owners of this process and anyone covering" : "Everyone, by pod";
+  const peopleGrid = (
+    <PeopleGrid ctx={ctx} model={model} people={scope.people} issues={index} onCell={openCell} onDay={setDay} selectedDay={day} marked={marked} edited={edited} />
+  );
+  const coverageGrid = <CoverageGrid ctx={ctx} model={model} bpIds={scope.bpIds} issues={index} onDay={setDay} selectedDay={day} marked={marked} />;
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-lg bg-slate-100 p-0.5" role="tablist" aria-label="Roster view">
             {ROSTER_VIEWS.map((v) => (
@@ -199,15 +206,15 @@ export function RosterWorkspace({
                 type="button"
                 role="tab"
                 aria-selected={view === v.id}
-                onClick={() => choose(v.id)}
+                onClick={() => openView(v.id)}
                 className={cx("rounded-md px-3 py-1.5 text-sm font-medium", view === v.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900")}
               >
                 {v.label}
               </button>
             ))}
           </div>
-          {options.length ? (
-            <select aria-label={`Choose ${view}`} className={`${inputBase} h-9 w-56`} value={selectedId ?? ""} onChange={(e) => choose(view, e.target.value)}>
+          {isScopedView(view) && options.length ? (
+            <select aria-label={`Choose ${view}`} className={`${inputBase} h-9 w-56`} value={selectedId ?? ""} onChange={(e) => pick(view, e.target.value)}>
               {options.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.name}
@@ -216,15 +223,29 @@ export function RosterWorkspace({
             </select>
           ) : null}
         </div>
-        <div className="flex items-center gap-2">
-          <Button size="sm" onClick={() => downloadText(`roster-${month}.csv`, rosterCsv(ctx, model))}>
-            <Download className="size-3.5" aria-hidden /> Export CSV
+        <div className="flex items-center gap-1">
+          <Button size="sm" variant="ghost" onClick={() => downloadText(`roster-${month}.csv`, rosterCsv(ctx, model))}>
+            <Download className="size-3.5" aria-hidden /> CSV
           </Button>
+          <PrintButton />
         </div>
       </div>
 
+      {markedList.length > 0 ? (
+        <div className="no-print flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-1.5 text-xs text-amber-900 ring-1 ring-amber-200" data-testid="highlight-bar">
+          <span className="size-3 rounded-sm bg-amber-300" aria-hidden />
+          <span>
+            Highlighting {formatDate(markedList[0])}
+            {markedList.length > 1 ? ` – ${formatDate(markedList[markedList.length - 1])}` : ""} in every view.
+          </span>
+          <button type="button" className="ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium hover:bg-amber-100" onClick={() => writeUrl(view, selectedId, false)}>
+            <X className="size-3" aria-hidden /> Clear
+          </button>
+        </div>
+      ) : null}
+
       {draft.length > 0 ? (
-        <Card className="sticky top-14 z-30 border-fuchsia-200 bg-fuchsia-50/80 px-4 py-3 backdrop-blur md:top-2">
+        <Card className="no-print sticky top-14 z-30 border-fuchsia-200 bg-fuchsia-50/80 px-4 py-3 backdrop-blur md:top-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 text-sm">
               <div className="font-medium text-slate-900">
@@ -258,44 +279,42 @@ export function RosterWorkspace({
       <NoticeBar notice={notice} />
 
       {view === "company" ? (
-        <>
-          <Legend />
-          <PeopleGrid ctx={ctx} model={model} people={scope.people} issues={index} onCell={(e, d) => setCell({ employeeId: e, date: d })} onDay={setDay} selectedDay={day} edited={edited} />
-        </>
+        <GridSection title={peopleHeading} hint="Click a cell to edit a day, or a date to see who covers what." legend="people">
+          {peopleGrid}
+        </GridSection>
       ) : null}
 
       {view === "coverage" ? (
-        <>
-          <Legend coverage />
-          <CoverageGrid ctx={ctx} model={model} bpIds={scope.bpIds} issues={index} onDay={setDay} selectedDay={day} />
-        </>
+        <GridSection title="Every brand process, day by day" hint="Click a cell or a date to see who covers that day." legend="coverage">
+          {coverageGrid}
+        </GridSection>
       ) : null}
 
       {view === "pod" || view === "brand" || view === "process" ? (
         <>
-          <Legend coverage />
-          <CoverageGrid ctx={ctx} model={model} bpIds={scope.bpIds} issues={index} onDay={setDay} selectedDay={day} />
-          <h3 className="pt-2 text-sm font-semibold text-slate-900">{view === "brand" ? "Owners, backups and anyone who covered" : view === "process" ? "Owners of this process" : podHeading(ctx, selectedId)}</h3>
-          {scope.people.length ? (
-            <PeopleGrid ctx={ctx} model={model} people={scope.people} grouped={view !== "pod"} issues={index} onCell={(e, d) => setCell({ employeeId: e, date: d })} onDay={setDay} selectedDay={day} edited={edited} />
-          ) : (
-            <p className="text-sm text-slate-500">Nobody yet.</p>
-          )}
+          <GridSection title="Coverage" legend="coverage">
+            {coverageGrid}
+          </GridSection>
+          <GridSection title={peopleHeading} legend="people">
+            {scope.people.length ? peopleGrid : <p className="text-sm text-slate-500">Nobody yet.</p>}
+          </GridSection>
         </>
       ) : null}
 
       {view === "employee" && employee ? <EmployeeSummary ctx={ctx} model={model} employeeId={employee.id} /> : null}
-      {view === "employee" && employee ? <EmployeeCalendar ctx={ctx} model={model} employee={employee} issues={index} onCell={(e, d) => setCell({ employeeId: e, date: d })} edited={edited} /> : null}
+      {view === "employee" && employee ? <EmployeeCalendar ctx={ctx} model={model} employee={employee} issues={index} onCell={openCell} marked={marked} edited={edited} /> : null}
 
-      <Card>
+      <Card className="no-print">
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
-          <h2 className="text-sm font-semibold">Issues in this view</h2>
+          <h2 className="text-sm font-semibold">
+            Issues in this view <span className="font-normal text-slate-500 tabular-nums">({scopedIssues.length})</span>
+          </h2>
           <Link href={`/issues?month=${month}`} className="text-xs font-medium text-indigo-700 hover:underline">
             Fix with suggestions →
           </Link>
         </div>
         {scopedIssues.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-emerald-700">No hard or preference issues here.</p>
+          <p className="px-4 py-3 text-sm text-emerald-700">No hard or preference issues here.</p>
         ) : (
           <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
             {scopedIssues.slice(0, 60).map((i) => (
@@ -305,7 +324,7 @@ export function RosterWorkspace({
                   type="button"
                   className="min-w-0 flex-1 text-left text-slate-800 hover:underline"
                   onClick={() => {
-                    if (i.date && i.employee_ids.length === 1) setCell({ employeeId: i.employee_ids[0], date: i.date });
+                    if (i.date && i.employee_ids.length === 1) openCell(i.employee_ids[0], i.date);
                     else if (i.date) setDay(i.date);
                   }}
                 >
@@ -340,10 +359,26 @@ export function RosterWorkspace({
           date={day}
           bpIds={view === "company" ? ctx.bps.map((b) => b.id) : scope.bpIds}
           onClose={() => setDay(null)}
-          onPerson={(id) => setCell({ employeeId: id, date: day })}
+          onPerson={(id) => openCell(id, day)}
         />
       ) : null}
     </div>
+  );
+}
+
+/** A grid with its title and legend on one line. */
+function GridSection({ title, hint, legend, children }: { title: string; hint?: string; legend: "people" | "coverage"; children: ReactNode }) {
+  return (
+    <section className="space-y-1.5">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+        <h2 className="text-sm font-semibold text-slate-900">
+          {title}
+          {hint ? <span className="no-print ml-2 text-xs font-normal text-slate-500">{hint}</span> : null}
+        </h2>
+        <Legend kind={legend} />
+      </div>
+      {children}
+    </section>
   );
 }
 

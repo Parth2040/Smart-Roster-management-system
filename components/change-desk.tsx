@@ -2,16 +2,18 @@
 
 import type { ReactNode } from "react";
 import { AlertOctagon, ArrowRight, CheckCircle2, UserX } from "lucide-react";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { recordAbsenceAction } from "@/app/actions/roster";
 import { applyActions } from "@/lib/engine/apply";
 import { Context } from "@/lib/engine/context";
-import { daysInMonth, formatMonth } from "@/lib/engine/dates";
+import { daysInMonth, formatDate, formatMonth, monthOf } from "@/lib/engine/dates";
 import { repairRoster } from "@/lib/engine/generate";
 import { diffIssues, summarizeDiff } from "@/lib/engine/impact";
 import type { Action, Config, Issue, LeaveType, MonthKey, PlanNote, Roster } from "@/lib/engine/types";
 import { validateRoster } from "@/lib/engine/validate";
 import type { RosterRow } from "@/lib/db/types";
+import { relatedIds, rosterHref, type RosterView } from "@/lib/ui/roster-view";
 import { cx } from "@/lib/ui/status";
 import { Badge, Button, Card, CardHeader, Field, inputClass } from "./ui";
 import { NoticeBar, useAction } from "./use-action";
@@ -50,6 +52,8 @@ export function ChangeDesk({ month, config, roster, row, scenarios, prefill }: {
   const [note, setNote] = useState("");
   const [mode, setMode] = useState<"repair" | "mark">("repair");
   const { pending, notice, run } = useAction();
+  /** The absence that was just applied: offers links to see it in each roster view. */
+  const [applied, setApplied] = useState<{ employeeId: string; start: string; end: string } | null>(null);
 
   const pick = (s: ScenarioPrefill) => {
     setEmployeeId(s.employee_id);
@@ -160,13 +164,22 @@ export function ChangeDesk({ month, config, roster, row, scenarios, prefill }: {
               <Button
                 variant="primary"
                 disabled={pending || !valid || alreadyOut}
-                onClick={() => run(() => recordAbsenceAction({ employee_id: employeeId, start_date: start, end_date: end, type, note, mode }))}
+                onClick={() => {
+                  setApplied(null);
+                  run(
+                    () => recordAbsenceAction({ employee_id: employeeId, start_date: start, end_date: end, type, note, mode }),
+                    (res) => {
+                      if (res.ok) setApplied({ employeeId, start, end });
+                    },
+                  );
+                }}
               >
                 <UserX className="size-4" aria-hidden /> {pending ? "Applying…" : "Apply change"}
               </Button>
               {row?.status === "PUBLISHED" ? <span className="text-[11px] text-amber-800">Published roster: this creates a new version and is logged.</span> : null}
             </div>
             <NoticeBar notice={notice} />
+            {applied ? <AppliedLinks ctx={ctx} month={month} applied={applied} /> : null}
           </div>
         </Card>
 
@@ -218,6 +231,37 @@ export function ChangeDesk({ month, config, roster, row, scenarios, prefill }: {
             </div>
           )}
         </Card>
+      </div>
+    </div>
+  );
+}
+
+/** After an absence is applied: one click to each roster view, opened on that person with the dates highlighted. */
+function AppliedLinks({ ctx, month, applied }: { ctx: Context; month: MonthKey; applied: { employeeId: string; start: string; end: string } }) {
+  const emp = ctx.employeeById.get(applied.employeeId);
+  if (!emp) return null;
+  // The roster month to open: the one on screen if the absence touches it, else the month the absence starts in.
+  const days = daysInMonth(month);
+  const target = applied.start <= days[days.length - 1] && applied.end >= days[0] ? month : monthOf(applied.start);
+  const focus = { view: "employee" as const, id: emp.id };
+  const link = (view: RosterView, id: string | null, label: string) => ({ label, href: rosterHref(target, { view, id, from: applied.start, to: applied.end }) });
+  const links = [link("employee", emp.id, emp.name), link("coverage", null, "Coverage")];
+  const pod = ctx.config.pods.find((p) => p.id === emp.pod_id);
+  if (pod) links.push(link("pod", pod.id, pod.name));
+  for (const id of (relatedIds(ctx, "brand", focus) ?? []).slice(0, 3)) links.push(link("brand", id, ctx.brandById.get(id)?.name ?? id));
+  for (const id of (relatedIds(ctx, "process", focus) ?? []).slice(0, 2)) links.push(link("process", id, ctx.processById.get(id)?.name ?? id));
+  links.push(link("company", null, "Whole company"));
+  return (
+    <div className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200" data-testid="applied-links">
+      <div className="font-medium text-slate-800">
+        {emp.name} is out {applied.start === applied.end ? formatDate(applied.start) : `${formatDate(applied.start)} – ${formatDate(applied.end)}`}. See it in the roster:
+      </div>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {links.map((l) => (
+          <Link key={l.href} href={l.href} className="rounded-full bg-white px-2.5 py-1 font-medium text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50">
+            {l.label}
+          </Link>
+        ))}
       </div>
     </div>
   );
